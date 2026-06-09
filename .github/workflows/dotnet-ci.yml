@@ -1,0 +1,41 @@
+name: Build and Test
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore Regression.csproj
+
+      - name: Build
+        run: dotnet build Regression.csproj --configuration Release --no-restore
+
+      - name: Test
+        shell: bash
+        run: |
+          test_projects=$(find . -name '*Tests.csproj' -o -name '*Test.csproj')
+          if [ -z "$test_projects" ]; then
+            echo "No test project found; skipping dotnet test."
+            exit 0
+          fi
+
+          while IFS= read -r project; do
+            [ -n "$project" ] || continue
+            dotnet test "$project" --configuration Release --no-restore
+          done <<< "$test_projects"
